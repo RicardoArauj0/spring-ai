@@ -1,4 +1,4 @@
-# springai-ollama-chat
+# springai-ai
 Simple application that uses spring ai to connect with your local LLM using Ollama for simple messages.
 
 # Spring Boot AI with Ollama
@@ -16,28 +16,29 @@ This is a sample Spring Boot application demonstrating how to integrate [Spring 
 The application is configured to use the Ollama model `gemma4:e2b` as defined in `application.properties`:
 
 ```properties
-spring.application.name=ai
+spring.application.name=spring-ai
+spring.ai.ollama.base-url=http://localhost:11434
 spring.ai.model.chat=ollama
-spring.ai.ollama.chat.model=gemma4:e2b
+spring.ai.ollama.chat.model=gemma4:latest
 ```
 
 ## How to Run
 
-1. **Start Ollama** and ensure you have pulled the required model. 
+1. **Start Ollama** and ensure you have pulled the required model. (Download Ollama here `https://ollama.com/download`)
    ```bash
-   ollama run gemma4:e2b
+   ollama run gemma4:latest
    ```
 
 2. **Run the Spring Boot application** from the project root:
    ```bash
    ./mvnw spring-boot:run
    ```
-   *(Or run the `OllamaAiApplication` class directly from your IDE)*
+   *(Or run the `SpringAiApplication` class directly from your IDE)*
 
 3. **Test the Chat API**. The application exposes a REST endpoint at `/api/chat`.
    You can test it using a browser, Postman, or `curl`:
    ```bash
-   curl "http://localhost:8080/api/chat?message=Tell%20me%20a%20programming%20joke"
+   curl "http://localhost:8080/advisor"
    ```
 
 ## Dependencies
@@ -45,8 +46,22 @@ spring.ai.ollama.chat.model=gemma4:e2b
 - **Spring Boot Web** (`spring-boot-starter-webmvc`)
 - **Spring AI Ollama** (`spring-ai-starter-model-ollama`)
 
-## Project Structure
+## Project Structure Basics
 
-- `ChatController.java`: Defines the REST API endpoint and uses `ChatClient` to send prompts to the Ollama model and return its response.
-- `OllamaAiApplication.java`: The main Spring Boot application class.
+- `TechAdvisorController.java`: Defines the REST API endpoint and uses `ChatClient` to send prompts to the Ollama model and return its response.
+- `SpringAiApplication.java`: The main Spring Boot application class.
+
+## If you want to use other LLM provider like OpenAI
+Add the OpenAi dependency:
+```bash
+<dependency>
+  <groupId>org.springframework.ai</groupId>
+  <artifactId>spring-ai-openai-spring-boot-starter</artifactId>
+</dependency>
+```
+
+- You need to create a OpenAI key in [API Keys page](https://platform.openai.com/account/api-keys)
+- Export this KEY in your system export `export OPENAI_API_KEY=<your-openai-api-key>`
+- In you `.properties` file, you remove the `ollama` configs and add the OpenAI config: `spring.ai.openai.api-key=<your-openai-api-key>`
+
 
