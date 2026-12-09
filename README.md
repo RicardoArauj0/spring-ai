@@ -7,13 +7,13 @@ This is a sample Spring Boot application demonstrating how to integrate [Spring 
 
 ## Prerequisites
 
-- **Java 21** or higher
+- **Java 25** or higher
 - **Maven**
 - **Ollama** installed and running locally.
 
 ## Project Configuration
 
-The application is configured to use the Ollama model `gemma4:e2b` as defined in `application.properties`:
+The application is configured to use the Ollama model `gemma4:latest` as defined in `application.properties`:
 
 ```properties
 spring.application.name=spring-ai
