@@ -38,7 +38,7 @@ spring.ai.ollama.chat.model=gemma4:latest
 3. **Test the Chat API**. The application exposes a REST endpoint at `/api/chat`.
    You can test it using a browser, Postman, or `curl`:
    ```bash
-   curl "http://localhost:8080/advisor"
+   GET "http://localhost:8080/advisor?message=Explain spring boot in 4 phrases"
    ```
 
 ## Dependencies
@@ -52,7 +52,7 @@ spring.ai.ollama.chat.model=gemma4:latest
 - `SpringAiApplication.java`: The main Spring Boot application class.
 
 ## If you want to use other LLM provider like OpenAI
-Add the OpenAi dependency:
+Remove Ollama dependency and add the OpenAi dependency:
 ```bash
 <dependency>
   <groupId>org.springframework.ai</groupId>
