@@ -48,7 +48,7 @@ spring.ai.ollama.chat.model=gemma4:latest
 
 ## Project Structure Basics
 
-- `TechAdvisorController.java`: Defines the REST API endpoint and uses `ChatClient` to send prompts to the Ollama model and return its response.
+- `AdvisorController.java`: Defines the REST API endpoint and uses `ChatClient` to send prompts to the Ollama model and return its response.
 - `SpringAiApplication.java`: The main Spring Boot application class.
 
 ## If you want to use other LLM provider like OpenAI
