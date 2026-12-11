@@ -3,6 +3,7 @@ package com.springai.demo.controller;
 import com.springai.demo.model.CourseSummary;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,6 +38,7 @@ public class AdvisorController {
     public String getAdvice(@RequestParam("message") String message) {
         return chatClient.prompt()
                 .user(message)
+                .advisors(new SimpleLoggerAdvisor())
                 .call()
                 .content();
     }
