@@ -6,6 +6,8 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.chat.prompt.PromptTemplate;
+import org.springframework.ai.session.SessionService;
+import org.springframework.ai.session.advisor.SessionAdvisors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
@@ -23,12 +25,15 @@ import java.util.Map;
 public class AdvisorController {
 
     private final ChatClient chatClient;
+    private final SessionService sessionService;
+
 
     @Value("classpath:/prompts/recipe-prompt.st")
     private Resource recipePrompt;
 
-    public AdvisorController(ChatClient.Builder chatClient) {
+    public AdvisorController(ChatClient.Builder chatClient, SessionService sessionService) {
         this.chatClient = chatClient.build();
+        this.sessionService = sessionService;
         // You can add a default system prompt in the builder. This will be available for all chats.
         // this.chatClient = chatClient.defaultSystem("You are a helpful Java advisor. Don't answer any other question that is not related to the programming world. If " +
         //        "the user asks a question that is not related from programming, politely inform the user that you are a Java advisor");
@@ -115,4 +120,14 @@ public class AdvisorController {
 
     }
 
+    @GetMapping(value = "/memory")
+    public String getAdviceWithMemory(@RequestParam("sessionId") String sessionId, @RequestParam("message") String message) {
+        return chatClient.prompt()
+                .user(message)
+                .advisors(SessionAdvisors.builder(sessionService).build())
+                .advisors(SessionAdvisors.session(sessionId))
+                .advisors(new SimpleLoggerAdvisor())
+                .call()
+                .content();
+    }
 }
