@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class AiMemoryConfig {
-    @Bean
-    SessionRepository sessionRepo() { return InMemorySessionRepository.builder().build(); }
+    // We need this when using in memory repository. Now we are using jdbc with postgres
+    //@Bean
+    //SessionRepository sessionRepo() { return InMemorySessionRepository.builder().build(); }
 }
