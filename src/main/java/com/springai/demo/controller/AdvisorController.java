@@ -1,6 +1,10 @@
 package com.springai.demo.controller;
 
-import com.springai.demo.model.CourseSummary;
+import com.springai.demo.model.*;
+import jakarta.annotation.PostConstruct;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.vectorstore.SearchRequest;
+import org.springframework.core.io.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor;
@@ -8,16 +12,20 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.session.SessionService;
 import org.springframework.ai.session.advisor.SessionAdvisors;
+import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.Resource;
+import org.springframework.core.io.ResourceLoader;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.http.MediaType;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/advisor")
@@ -26,18 +34,36 @@ public class AdvisorController {
 
     private final ChatClient chatClient;
     private final SessionService sessionService;
+    private final VectorStore vectorStore;
+    private final ResourceLoader resourceLoader;
 
 
     @Value("classpath:/prompts/recipe-prompt.st")
     private Resource recipePrompt;
 
-    public AdvisorController(ChatClient.Builder chatClient, SessionService sessionService) {
+    public AdvisorController(ChatClient.Builder chatClient, SessionService sessionService, VectorStore vectorStore, ResourceLoader resourceLoader) {
         this.chatClient = chatClient.build();
         this.sessionService = sessionService;
+        this.vectorStore = vectorStore;
         // You can add a default system prompt in the builder. This will be available for all chats.
         // this.chatClient = chatClient.defaultSystem("You are a helpful Java advisor. Don't answer any other question that is not related to the programming world. If " +
         //        "the user asks a question that is not related from programming, politely inform the user that you are a Java advisor");
+        this.resourceLoader = resourceLoader;
     }
+
+    private static final String RAG_PROMPT = """
+        You are a helpful assistant. Answer the question using ONLY the information provided \
+        in the context below. If the answer is not in the context, say \
+        "I don't have that information in my knowledge base."
+        Be concise and factual.
+
+        Context:
+        ---
+        {context}
+        ---
+
+        Question: {question}
+        """;
 
     @GetMapping()
     public String getAdvice(@RequestParam("message") String message) {
@@ -129,5 +155,81 @@ public class AdvisorController {
                 .advisors(new SimpleLoggerAdvisor())
                 .call()
                 .content();
+    }
+
+    @PostMapping("/rag/ingest")
+    @PostConstruct
+    public IngestResult ingest() throws IOException {
+        PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
+        Resource[] resources = resolver.getResources("classpath:/rag/*.txt");
+        List<Document> documents = Arrays.stream(resources)
+                .map(resource -> {
+                    try {
+
+                        String content = resource.getContentAsString(StandardCharsets.UTF_8);
+                        String source = extractMetaValue(content, "SOURCE:");
+                        String title = extractMetaValue(content, "TITLE:");
+                        String filename = resource.getFilename() != null ? resource.getFilename() : "unknown";
+                        String id = UUID.nameUUIDFromBytes(filename.getBytes(StandardCharsets.UTF_8)).toString();
+
+                        return Document.builder()
+                                .id(id)
+                                .text(content)
+                                .metadata(Map.of("source", source, "title", title, "file", filename))
+                                .build();
+                    } catch (IOException e) {
+                        throw new RuntimeException(e);
+                    }
+                })
+                .toList();
+        vectorStore.add(documents);
+        IngestResult ingestResult = new IngestResult(documents.size(), documents.stream()
+                .map(d -> (String) d.getMetadata().get("title")).toList());
+        log.info(ingestResult.toString());
+        return ingestResult;
+    }
+
+    @GetMapping("/rag/search")
+    public List<SearchResult> ragSearch(@RequestParam String query, @RequestParam(defaultValue = "3") String topK) {
+        return vectorStore.similaritySearch(SearchRequest.builder().query(query).topK(Integer.valueOf(topK)).build())
+                .stream().map(SearchResult::from).toList();
+    }
+
+    @GetMapping("/rag/ask")
+    public RagAnswer askRag(@RequestParam String question, @RequestParam(defaultValue = "3") String topK) {
+        // 1. Retrieve most relevant documents
+        List<Document> contextDocs = vectorStore.similaritySearch(
+                SearchRequest.builder().query(question)
+                        .topK(Integer.parseInt(topK)).build());
+
+        // 2. Build the context
+        String context = contextDocs.stream()
+                .map(d -> "[" + d.getMetadata().get("title") + "]\n" + d.getText())
+                .reduce((a, b) -> a + "\n\n --- \n\n" + b)
+                .orElse("No relevant documents found");
+
+        // 3. Call the model with grounded prompt
+        String answer = chatClient.prompt()
+                .user(u -> u.text(RAG_PROMPT)
+                        .param("context", context)
+                        .param("question", question))
+                .call()
+                .content();
+
+        // 4. Build a citation list and the answer
+        List<Citation> citations = contextDocs.stream()
+                .map(Citation::from)
+                .toList();
+
+        return new RagAnswer(question, answer, citations);
+    }
+
+
+    private String extractMetaValue(String content, String prefix) {
+        return Arrays.stream(content.split("\n"))
+                .filter(line -> line.startsWith(prefix))
+                .findFirst()
+                .map(line -> line.substring(prefix.length()).trim())
+                .orElse("unknown");
     }
 }
